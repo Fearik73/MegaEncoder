@@ -43,8 +43,8 @@ def build_ass_geo(entries, width: int, height: int, size: int, margin: int, font
         f"1,0,2,{side},{side},{margin},1\n"
         f"Style: Top,{font},{size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,"
         f"1,0,8,{side},{side},{margin},1\n"
-        f"Style: Credit,{font},{size},&H00FFFFFF,&H000000FF,&H00000000,&H96000000,1,0,0,0,100,100,{0.5 * k:g},0,1,"
-        f"1,{k:g},2,{side},{side},{margin},1\n\n"
+        f"Style: Credit,{font},{size},&H00FFFFFF,&H000000FF,&H00000000,&H96000000,0,0,0,0,100,100,{0.5 * k:g},0,1,"
+        f"{2 * k:g},{k:g},2,{side},{side},{margin},1\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
