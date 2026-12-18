@@ -20,3 +20,4 @@ tqdm
 omegaconf
 colorlog
 requests
+chrome-lens-py==4.0.2
