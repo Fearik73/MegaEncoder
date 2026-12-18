@@ -30,8 +30,9 @@ class _Cancelled(Exception):
 
 
 class _Status:
-    def __init__(self, msg, task_id: int, uid: int, src=None):
+    def __init__(self, msg, task_id: int, uid: int, src=None, kind: str = "ocr"):
         self.msg, self.task_id, self.uid, self.src = msg, task_id, uid, src
+        self.kind = kind
         self.t0 = time.monotonic()
         self.last = 0.0
 
@@ -41,7 +42,7 @@ class _Status:
             return
         self.last = now
         await safe_edit(
-            self.msg, ui.status(stage, frac, now - self.t0, extra),
+            self.msg, ui.status(stage, frac, now - self.t0, extra, self.kind),
             reply_markup=cancel_button(self.task_id, self.uid),
         )
 
@@ -118,6 +119,7 @@ async def run_ocr_job(client, job: dict, group_id: int):
     uid     = job["uid"]
     t_start = job.get("t_start") or 0.0
     t_end   = job.get("t_end")
+    kind    = job.get("scan", "ocr")
     task_id = new_task_id()
     clear_cancelled(task_id)
     start_log("ocr", task_id, uid, group_id)
@@ -136,7 +138,7 @@ async def run_ocr_job(client, job: dict, group_id: int):
         await safe_edit(status_msg, f"**ᴅᴏᴡɴʟᴏᴀᴅɪɴɢ...**", reply_markup=cancel_button(task_id, uid))
     else:
         status_msg = await safe_reply(msg, f"**ᴅᴏᴡɴʟᴏᴀᴅɪɴɢ...**", reply_markup=cancel_button(task_id, uid))
-    status = _Status(status_msg, task_id, uid, msg)
+    status = _Status(status_msg, task_id, uid, msg, kind)
 
     dest_dir   = os.path.join(DOWNLOAD_DIR, f"ocr_{uid}_{int(time.time())}")
     os.makedirs(dest_dir, exist_ok=True)
@@ -155,6 +157,12 @@ async def run_ocr_job(client, job: dict, group_id: int):
                                          status=status_msg, fallback="❌ **Download failed**")
         if is_cancelled(task_id):
             raise _Cancelled
+
+        if kind != "ocr":
+            from Encoder.utils.tasks.lens_job import run_lens
+            register_task(task_id, None, "ocr", group_id, uid)
+            await run_lens(kind, msg, status, task_id, t_start, t_end, video_path, dest_dir, base)
+            return
 
         if not engine.state["started"]:
             return await _report_failure(msg, task_id, "OCR is not available", "ocr",
