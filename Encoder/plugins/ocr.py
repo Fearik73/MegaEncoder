@@ -14,9 +14,9 @@ from Encoder.utils.tasks.queue import (
 )
 
 
-_VIDEO_WAIT_TIMEOUT = 60
+_VIDEO_WAIT_TIMEOUT = 120
 
-# uid -> {"step": "video" | "start" | "end", "msg", "prompt", "start", "timer"}
+# uid -> {"kind", "step": "video" | "start" | "end", "msg", "prompt", "start", "timer"}
 _sessions: dict[int, dict] = {}
 
 SKIP_KB = InlineKeyboardMarkup([[InlineKeyboardButton("ꜱᴋɪᴘ", callback_data="ocr_skip")]])
@@ -32,19 +32,25 @@ async def _expire(uid: int, session: dict):
     await asyncio.sleep(_VIDEO_WAIT_TIMEOUT)
     if _sessions.get(uid) is session and session["step"] == "video":
         _sessions.pop(uid, None)
-        await safe_edit(session["prompt"], ui.expired())
+        await safe_edit(session["prompt"], ui.expired(session["kind"]))
 
 
-@Client.on_message(filters.command("ocr") & allowed)
+@Client.on_message(filters.command(["ocr", "lens", "build"]) & allowed)
 async def cmd_ocr(client, msg: Message):
     if not msg.from_user:
         return
     uid = msg.from_user.id
     if not is_admin(uid):
         return await not_admin(msg)
+    kind = msg.command[0].lower()
+    if kind != "ocr":
+        try:
+            import chrome_lens_py  # noqa: F401
+        except ImportError:
+            return await msg.reply("<b>❌ chrome-lens-py is not installed.</b>")
     _drop(uid)
-    prompt  = await msg.reply(ui.wait_video())
-    session = {"step": "video", "msg": None, "prompt": prompt, "start": None, "timer": None}
+    prompt  = await msg.reply(ui.wait_video(kind))
+    session = {"kind": kind, "step": "video", "msg": None, "prompt": prompt, "start": None, "timer": None}
     session["timer"] = asyncio.create_task(_expire(uid, session))
     _sessions[uid] = session
 
@@ -75,7 +81,7 @@ async def on_ocr_video(client, msg: Message):
 
 # --- step 2/3: start and end time -------------------------------------
 @Client.on_message(
-    _in_step("start", "end") & filters.text & ~filters.command(["ocr"]) & allowed, group=-1,
+    _in_step("start", "end") & filters.text & ~filters.command(["ocr", "lens", "build"]) & allowed, group=-1,
 )
 async def on_ocr_time(client, msg: Message):
     uid = msg.from_user.id
@@ -99,7 +105,7 @@ async def on_ocr_skip(client, cq: CallbackQuery):
     uid = cq.from_user.id
     s   = _sessions.get(uid)
     if not s or s["step"] not in ("start", "end") or s["prompt"].id != cq.message.id:
-        return await cq.answer("Expired. Send /ocr again.", show_alert=True)
+        return await cq.answer("Expired. Send the command again.", show_alert=True)
     await cq.answer()
     await _advance(client, uid, None)
 
@@ -126,10 +132,10 @@ async def _advance(client, uid: int, value):
 
     await safe_edit(
         s["prompt"],
-        ui.queued(s["start"], value, queue_pos) if was_queued else f"<b>ꜱᴛᴀʀᴛɪɴɢ...</b>",
+        ui.queued(s["start"], value, queue_pos, s["kind"]) if was_queued else f"<b>ꜱᴛᴀʀᴛɪɴɢ...</b>",
     )
     job = {
-        "kind": "ocr", "msg": msg, "src_msg": msg, "uid": uid,
+        "kind": "ocr", "scan": s["kind"], "msg": msg, "src_msg": msg, "uid": uid,
         "status_msg": s["prompt"], "was_queued": was_queued,
         "t_start": s["start"] or 0.0, "t_end": value,
     }
