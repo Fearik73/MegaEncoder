@@ -3,6 +3,7 @@ import html
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘQʀꜱᴛᴜᴠᴡxʏᴢ"))
 
 TITLE = "ᴏᴄʀ ꜱᴄᴀɴ"
+TITLES = {"ocr": TITLE, "lens": "ʟᴇɴꜱ ꜱᴄᴀɴ", "build": "ʙᴜɪʟᴅ ꜱᴄᴀɴ"}
 
 
 def sc(s: str) -> str:
@@ -65,12 +66,12 @@ def parse_time(s: str):
     return n[0] * 3600 + n[1] * 60 + n[2]
 
 
-def wait_video() -> str:
-    return box(TITLE, [kv("status", sc("waiting for video"))], sc("send me a video with hardsub. this session ends in 60 seconds"))
+def wait_video(kind: str = "ocr") -> str:
+    return box(TITLES[kind], [kv("status", sc("waiting for video"))], sc("send me a video with hardsub. this session ends in 60 seconds"))
 
 
-def expired() -> str:
-    return box("ꜱᴇꜱꜱɪᴏɴ ᴇxᴘɪʀᴇᴅ ❗", [kv("status", sc("no video received in 60 seconds"))], sc("use /ocr to start again"))
+def expired(kind: str = "ocr") -> str:
+    return box("ꜱᴇꜱꜱɪᴏɴ ᴇxᴘɪʀᴇᴅ ❗", [kv("status", sc("no video received in 60 seconds"))], sc(f"use /{kind} to start again"))
 
 
 def ask_time(step: str, start, error: str = "") -> str:
@@ -82,15 +83,15 @@ def ask_time(step: str, start, error: str = "") -> str:
     return box("ꜱᴄᴀɴ ʀᴀɴɢᴇ", items, (f"<b>{error}</b>\n" if error else "") + what)
 
 
-def queued(start, end, position: int) -> str:
+def queued(start, end, position: int, kind: str = "ocr") -> str:
     items = [
         kv("range", f"{hms(start or 0)} → {hms(end) if end else sc('end')}"),
         kv("position", f"#{position}"),
     ]
-    return box("ᴀᴅᴅᴇᴅ ᴛᴏ Qᴜᴇᴜᴇ", items, sc("your ocr scan starts when its turn comes"))
+    return box("ᴀᴅᴅᴇᴅ ᴛᴏ Qᴜᴇᴜᴇ", items, sc(f"your {kind} scan starts when its turn comes"))
 
 
-def status(stage: str, frac=None, elapsed: float = 0.0, extra=()) -> str:
+def status(stage: str, frac=None, elapsed: float = 0.0, extra=(), kind: str = "ocr") -> str:
     items = [kv("status", sc(stage))]
     if frac is not None:
         items.append(f"[{bar(frac)}] {frac * 100:.0f}%")
@@ -98,12 +99,12 @@ def status(stage: str, frac=None, elapsed: float = 0.0, extra=()) -> str:
     items.append(kv("elapsed", dur(elapsed)))
     if frac and frac > 0.03:
         items.append(kv("eta", dur(elapsed * (1 - frac) / frac)))
-    return box(TITLE, items)
+    return box(TITLES[kind], items)
 
 
-def done(lines: int, took: float) -> str:
+def done(lines: int, took: float, files: str = ".srt and .ass") -> str:
     items = [kv("lines", lines), kv("time taken", dur(took))]
-    return box("ᴅᴏɴᴇ ✅", items, sc("the .srt and .ass files are above"))
+    return box("ᴅᴏɴᴇ ✅", items, sc(f"the {files} files are above"))
 
 
 def nothing() -> str:
@@ -111,9 +112,9 @@ def nothing() -> str:
 
 
 def cancelled() -> str:
-    return box("ᴄᴀɴᴄᴇʟʟᴇᴅ ❌", [kv("status", sc("stopped"))])
+    return box("ᴄᴀɴᴄᴇʟʟᴇᴅ", [kv("status", sc("stopped"))])
 
 
 def failed(err) -> str:
-    return box("ꜰᴀɪʟᴇᴅ ❌", [kv("status", sc("error"))], f"<code>{esc(err)}</code>")
+    return box("ꜰᴀɪʟᴇᴅ", [kv("status", sc("error"))], f"<code>{esc(err)}</code>")
   
